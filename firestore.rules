@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Primitive Definition
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    // 2. Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['displayName', 'email', 'updatedAt']) &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 150 &&
+             (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['name', 'blur', 'transparency', 'borderOpacity', 'borderRadius', 'tintColor', 'tintOpacity', 'size', 'isPublic', 'userId', 'updatedAt']) &&
+             data.name is string && data.name.size() <= 100 &&
+             data.blur is number && data.blur >= 0 && data.blur <= 100 &&
+             data.transparency is number && data.transparency >= 0 && data.transparency <= 1 &&
+             data.borderOpacity is number && data.borderOpacity >= 0 && data.borderOpacity <= 1 &&
+             data.borderRadius is number && data.borderRadius >= 0 && data.borderRadius <= 500 &&
+             data.tintColor is string && data.tintColor.matches('^#[0-9a-fA-F]{3,6}$') &&
+             data.tintOpacity is number && data.tintOpacity >= 0 && data.tintOpacity <= 1 &&
+             data.size is number && data.size >= 100 && data.size <= 1000 &&
+             data.isPublic is bool &&
+             data.userId == request.auth.uid &&
+             data.updatedAt == request.time;
+    }
+
+    // 1. Matches
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow write: if isOwner(userId) && isValidUser(incoming());
+
+      match /projects/{projectId} {
+        // ID Protection
+        allow get: if (isOwner(userId) || existing().isPublic == true) && isValidId(projectId);
+        allow list: if (isOwner(userId) || resource.data.isPublic == true);
+        
+        allow create: if isOwner(userId) && isValidId(projectId) && isValidProject(incoming());
+        allow update: if isOwner(userId) && isValidId(projectId) && isValidProject(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'blur', 'transparency', 'borderOpacity', 'borderRadius', 'tintColor', 'tintOpacity', 'size', 'isPublic', 'updatedAt'])
+        );
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+    }
+  }
+}

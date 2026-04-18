@@ -1,0 +1,45 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Public and private user data",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "email": { "type": "string", "format": "email" }
+      },
+      "required": ["displayName", "email"]
+    },
+    "Project": {
+      "title": "Glassmorphism Project",
+      "description": "A saved glassmorphism design configuration",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "blur": { "type": "number" },
+        "transparency": { "type": "number" },
+        "borderOpacity": { "type": "number" },
+        "borderRadius": { "type": "number" },
+        "tintColor": { "type": "string" },
+        "tintOpacity": { "type": "number" },
+        "size": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "blur", "transparency", "borderOpacity", "borderRadius", "tintColor", "tintOpacity", "size", "isPublic", "userId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": "Project",
+      "description": "User specific neumorphic design projects"
+    }
+  }
+}
